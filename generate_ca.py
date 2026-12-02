@@ -154,12 +154,16 @@ def build_ics(events, name="Corporate Action Saham (KSEI)"):
     ]
     for ev in events:
         d = ev["date"]
+        if ev.get("start_utc"):
+            t0 = ev["start_utc"]
+            when = [f"DTSTART:{t0:%Y%m%dT%H%M%SZ}", f"DTEND:{t0 + dt.timedelta(hours=2):%Y%m%dT%H%M%SZ}"]
+        else:
+            when = [f"DTSTART;VALUE=DATE:{d:%Y%m%d}", f"DTEND;VALUE=DATE:{d + dt.timedelta(days=1):%Y%m%d}"]
         lines += [
             "BEGIN:VEVENT",
             f"UID:{ev['uid']}@kalender-saham-id",
             f"DTSTAMP:{now}",
-            f"DTSTART;VALUE=DATE:{d:%Y%m%d}",
-            f"DTEND;VALUE=DATE:{d + dt.timedelta(days=1):%Y%m%d}",
+            *when,
             f"SUMMARY:{esc(ev['summary'])}",
             f"DESCRIPTION:{esc(ev['description'])}",
             "URL:https://web.ksei.co.id/ksei-calendar",
@@ -175,6 +179,14 @@ def months(n):
     for _ in range(n + 1):
         yield d.month, d.year
         d = (d + dt.timedelta(days=32)).replace(day=1)
+
+
+def classify(code, sname):
+    if EQUITY_RE.match(code):
+        return "saham"
+    if "WARRANT" in (sname or "").upper():
+        return "waran"  # call/put warrant terstruktur
+    return "obligasi"
 
 
 def split_securities(entry):
@@ -222,7 +234,7 @@ def make_event(kind, date, entry):
     h = hashlib.md5(entry.get("ca_desc", "").encode("utf-8")).hexdigest()[:6]
     return {
         "kind": kind,
-        "group": "saham" if EQUITY_RE.match(code) else "obligasi",
+        "group": classify(code, entry.get("sname", "")),
         "uid": f"ksei-{kind}-{date}-{slug(who)}-{slug(entry['action'])}-{h}",
         "date": date,
         "summary": f"[{label}] {who} - {action}",
@@ -251,6 +263,7 @@ def main():
     events, seen = [], set()
     stat_actions, stat_labels, empty_fields = collections.Counter(), collections.Counter(), 0
     dl_samples, sample_actions = [], set()
+    desc_samples = {}
     for i, (kind, d, path) in enumerate(todo):
         try:
             body = get(path)
@@ -274,6 +287,7 @@ def main():
             for k, _ in ent["fields"]:
                 stat_labels[k] += 1
             for sub in split_securities(ent):
+                desc_samples.setdefault((kind, sub["action"]), f"{sub.get('code')} | {sub.get('ca_date')} | {sub.get('ca_desc')}")
                 ev = make_event(kind, d, sub)
                 if ev["uid"] in seen:
                     continue
@@ -285,10 +299,12 @@ def main():
     base, ext = os.path.splitext(OUT)
     saham = [e for e in events if e["group"] == "saham"]
     obl = [e for e in events if e["group"] == "obligasi"]
+    waran = [e for e in events if e["group"] == "waran"]
     outputs = [
         (OUT, events, "Corporate Action Semua Efek (KSEI)"),
         (f"{base}-saham{ext}", saham, "Corporate Action Saham (KSEI)"),
         (f"{base}-obligasi{ext}", obl, "Corporate Action Obligasi & Sukuk (KSEI)"),
+        (f"{base}-waran{ext}", waran, "Corporate Action Waran Terstruktur (KSEI)"),
     ]
     for kind, label in LABELS.items():
         sub = [e for e in saham if e["kind"] == kind]
@@ -308,6 +324,11 @@ def main():
         print("\n--- CONTOH EVENT ---")
         print(ev["date"], ev["summary"])
         print(ev["description"])
+    print("\n=== CONTOH KETERANGAN PER JENIS AKSI ===")
+    for k, v in desc_samples.items():
+        print(k, "->", v[:500])
+    with open(f"{DEBUG_DIR}/contoh_keterangan.txt", "w", encoding="utf-8") as f:
+        f.write("\n\n".join(f"{k}\n{v}" for k, v in desc_samples.items()))
     with open(f"{DEBUG_DIR}/contoh_dl.html", "w", encoding="utf-8") as f:
         f.write("\n\n<!-- ---- -->\n\n".join(dl_samples))
 
