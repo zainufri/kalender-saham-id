@@ -8,6 +8,7 @@ Env opsional: MONTHS_AHEAD (2), DAYS_BACK (7),
 """
 import collections
 import datetime as dt
+import hashlib
 import json
 import os
 import re
@@ -23,6 +24,7 @@ ACTION_FILTER = [s.strip().upper() for s in os.environ.get("ACTION_FILTER", "").
 OUT = os.environ.get("OUT", "site/corporate-action-id.ics")
 DEBUG_DIR = "discovery3"
 LABELS = {"cum": "Cum Date", "rec": "Record Date", "eff": "Effective Date"}
+EQUITY_RE = re.compile(r"^[A-Z]{4}(-[A-Z]+)?$")  # kode saham/HMETD/waran: tanpa angka; obligasi/sukuk memuat angka
 NOTE = "Sumber: KSEI (Kalender Corporate Action). Selalu cek keterbukaan informasi resmi BEI/KSEI sebelum mengambil keputusan."
 
 
@@ -175,17 +177,56 @@ def months(n):
         d = (d + dt.timedelta(days=32)).replace(day=1)
 
 
+def split_securities(entry):
+    """Satu entri emiten bisa memuat beberapa efek (mis. seri obligasi); pecah per efek."""
+    groups, cur = [], {}
+    for k, v in entry["fields"]:
+        if k == "Security Detail" and cur:
+            groups.append(cur)
+            cur = {}
+        cur[k] = v
+    if cur:
+        groups.append(cur)
+    out = []
+    for g in groups or [{}]:
+        m = re.search(r"Security Code:\s*(\S+)\s*Security Name:\s*(.*)", g.get("Security Detail", ""))
+        out.append({
+            **entry,
+            "code": m.group(1) if m else "",
+            "sname": clean(m.group(2)) if m else "",
+            "ca_date": g.get("CA Date", ""),
+            "ca_desc": g.get("CA Description", ""),
+        })
+    return out
+
+
+def tidy_dates(text):
+    text = re.sub(r"\s+(?=(?:Cum|Record|Effective|Start|Deadline) Date:)", "\n", text or "")
+    return "\n".join(l for l in text.splitlines() if l.strip() and not l.rstrip().endswith(": -"))
+
+
 def make_event(kind, date, entry):
     label = LABELS.get(kind, kind)
     action = entry["action"].title()
-    fields = [f"{k}: {v}" if k else v for k, v in entry["fields"]] or ([entry["raw"]] if entry["raw"] else [])
-    desc = "\n".join([f"{entry['issuer']}", f"Jenis aksi: {entry['action']}", f"Jenis tanggal: {label}", ""] + fields + ["", NOTE])
+    code = entry.get("code", "")
+    who = code or entry["issuer"]
+    lines = [entry["issuer"]]
+    if code:
+        lines.append(f"Efek: {code} - {entry.get('sname', '')}")
+    lines += [f"Jenis aksi: {entry['action']}", f"Jenis tanggal: {label}", ""]
+    if entry.get("ca_date") or entry.get("ca_desc"):
+        lines += [tidy_dates(entry["ca_date"]), "", f"Keterangan: {entry['ca_desc']}"]
+    else:
+        lines += [f"{k}: {v}" if k else v for k, v in entry["fields"]] or ([entry["raw"]] if entry["raw"] else [])
+    lines += ["", NOTE]
+    h = hashlib.md5(entry.get("ca_desc", "").encode("utf-8")).hexdigest()[:6]
     return {
         "kind": kind,
-        "uid": f"ksei-{kind}-{date}-{slug(entry['issuer'])}-{slug(entry['action'])}",
+        "group": "saham" if EQUITY_RE.match(code) else "obligasi",
+        "uid": f"ksei-{kind}-{date}-{slug(who)}-{slug(entry['action'])}-{h}",
         "date": date,
-        "summary": f"[{label}] {entry['issuer']} - {action}",
-        "description": desc,
+        "summary": f"[{label}] {who} - {action}",
+        "description": "\n".join(lines),
     }
 
 
@@ -232,19 +273,26 @@ def main():
                 empty_fields += 1
             for k, _ in ent["fields"]:
                 stat_labels[k] += 1
-            ev = make_event(kind, d, ent)
-            if ev["uid"] in seen:
-                continue
-            seen.add(ev["uid"])
-            events.append(ev)
+            for sub in split_securities(ent):
+                ev = make_event(kind, d, sub)
+                if ev["uid"] in seen:
+                    continue
+                seen.add(ev["uid"])
+                events.append(ev)
     events.sort(key=lambda e: (e["date"], e["summary"]))
 
     os.makedirs(os.path.dirname(OUT) or ".", exist_ok=True)
     base, ext = os.path.splitext(OUT)
-    outputs = [(OUT, events, "Corporate Action Saham (KSEI)")]
+    saham = [e for e in events if e["group"] == "saham"]
+    obl = [e for e in events if e["group"] == "obligasi"]
+    outputs = [
+        (OUT, events, "Corporate Action Semua Efek (KSEI)"),
+        (f"{base}-saham{ext}", saham, "Corporate Action Saham (KSEI)"),
+        (f"{base}-obligasi{ext}", obl, "Corporate Action Obligasi & Sukuk (KSEI)"),
+    ]
     for kind, label in LABELS.items():
-        sub = [e for e in events if e["kind"] == kind]
-        outputs.append((f"{base}-{kind}{ext}", sub, f"Corporate Action Saham - {label} (KSEI)"))
+        sub = [e for e in saham if e["kind"] == kind]
+        outputs.append((f"{base}-saham-{kind}{ext}", sub, f"Corporate Action Saham - {label} (KSEI)"))
     for path, evs, name in outputs:
         with open(path, "w", encoding="utf-8", newline="") as f:
             f.write(build_ics(evs, name))

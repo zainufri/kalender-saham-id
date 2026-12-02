@@ -25,7 +25,7 @@ def probe(page, n=2):
     print(f"{len(rows)} baris <tr>")
     for row in rows[1:1 + n]:
         print("\nBARIS MENTAH:", re.sub(r"\s+", " ", row)[:700])
-        m = re.search(r'(?i)href="([^"]+\.pdf[^"]*)"', row) or re.search(r'(?i)href="([^"]*Announcement[^"]*)"', row)
+        m = re.search(r'(?i)href="([^"]+\.pdf[^"]*)"', row) or re.search(r'(?i)href="([^"]*[?&]file=[^"]*)"', row)
         if not m:
             print("-> tidak ada tautan PDF di baris ini")
             continue
@@ -42,7 +42,8 @@ def probe(page, n=2):
             print(f"halaman={len(reader.pages)} panjang_teks={len(text)}")
             hits = [l.strip() for l in text.splitlines() if re.search(r"(?i)\b(hari|tanggal|waktu|pukul|tempat|agenda)\b", l)]
             print("BARIS PENTING:", hits[:15])
-            print("AWAL TEKS:", re.sub(r"\s+", " ", text)[:1500])
+            print("TANGGAL RAPAT:", re.findall(r"(?i)(\d{1,2}[./ ]\w+[./ ]\d{4}),?\s*(?:pukul|jam)?\s*(\d{1,2}[:.]\d{2})", text)[:6])
+            print("AWAL TEKS:", re.sub(r"\s+", " ", text)[:3000])
         except Exception as e:
             print("GAGAL PDF:", e)
 
