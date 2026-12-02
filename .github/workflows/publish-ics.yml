@@ -22,8 +22,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Buat kalender
+      - name: Pasang pypdf
+        run: pip install pypdf
+      - name: Buat kalender corporate action
         run: python generate_ca.py
+      - name: Buat kalender RUPS
+        continue-on-error: true
+        env:
+          RUPS_CACHE_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/rups-cache.json
+        run: python generate_rups.py
       - name: Pastikan ada event
         run: |
           n=$(grep -c "BEGIN:VEVENT" site/corporate-action-id.ics || true)
@@ -43,6 +50,8 @@ jobs:
             <li><a href="corporate-action-id-saham-cum.ics">Saham - Cum Date</a></li>
             <li><a href="corporate-action-id-saham-rec.ics">Saham - Record Date</a></li>
             <li><a href="corporate-action-id-saham-eff.ics">Saham - Effective Date</a></li>
+            <li><a href="corporate-action-id-rups.ics">RUPS / RUPST / RUPSLB</a></li>
+            <li><a href="corporate-action-id-waran.ics">Waran terstruktur</a></li>
             <li><a href="corporate-action-id-obligasi.ics">Obligasi &amp; Sukuk</a></li>
             <li><a href="corporate-action-id.ics">Semua efek</a></li>
           </ul>
