@@ -222,6 +222,9 @@ def make_event(kind, date, entry):
     action = entry["action"].title()
     code = entry.get("code", "")
     who = code or entry["issuer"]
+    proxy = entry["action"].upper() == "PROXY VOTING"  # jadwal RUPS/RUPO; Effective Date = tanggal rapat
+    if proxy:
+        label = {"eff": "Tanggal RUPS", "rec": "Recording Date RUPS"}.get(kind, label)
     lines = [entry["issuer"]]
     if code:
         lines.append(f"Efek: {code} - {entry.get('sname', '')}")
@@ -237,7 +240,7 @@ def make_event(kind, date, entry):
         "group": classify(code, entry.get("sname", "")),
         "uid": f"ksei-{kind}-{date}-{slug(who)}-{slug(entry['action'])}-{h}",
         "date": date,
-        "summary": f"[{label}] {who} - {action}",
+        "summary": f"[{label}] {who}" if proxy else f"[{label}] {who} - {action}",
         "description": "\n".join(lines),
     }
 
