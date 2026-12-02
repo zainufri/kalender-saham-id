@@ -6,18 +6,18 @@ Kalender corporate action saham Indonesia dalam format `.ics`, bisa dilanggani d
 
 ## Berlangganan
 
-Alamat dasar: `https://zainufri.github.io/kalender-saham-id/`
+Halaman indeks: https://zainufri.github.io/kalender-saham-id/
 
-| Kalender | Berkas | Isi |
+| Kalender | Isi | Tautan |
 |---|---|---|
-| Saham (semua jenis tanggal) | `corporate-action-id-saham.ics` | Dividen, HMETD/right, tender offer, jadwal RUPS, dan lainnya, khusus saham |
-| Saham, Cum Date | `corporate-action-id-saham-cum.ics` | Hanya Cum Date |
-| Saham, Record Date | `corporate-action-id-saham-rec.ics` | Hanya Record Date |
-| Saham, Effective Date | `corporate-action-id-saham-eff.ics` | Hanya Effective Date dan tanggal RUPS |
-| RUPS / RUPST / RUPSLB | `corporate-action-id-rups.ics` | Jam, tempat, dan agenda rapat dari PDF Panggilan dan Pemberitahuan |
-| Waran terstruktur | `corporate-action-id-waran.ics` | Call/put warrant |
-| Obligasi & sukuk | `corporate-action-id-obligasi.ics` | Bunga, pelunasan, amortisasi |
-| Semua efek | `corporate-action-id.ics` | Gabungan semuanya |
+| Saham (semua jenis tanggal) | Dividen, HMETD/right, tender offer, jadwal RUPS, dan lainnya, khusus saham | https://zainufri.github.io/kalender-saham-id/corporate-action-id-saham.ics |
+| Saham, Cum Date | Hanya Cum Date | https://zainufri.github.io/kalender-saham-id/corporate-action-id-saham-cum.ics |
+| Saham, Record Date | Hanya Record Date | https://zainufri.github.io/kalender-saham-id/corporate-action-id-saham-rec.ics |
+| Saham, Effective Date | Hanya Effective Date dan tanggal RUPS | https://zainufri.github.io/kalender-saham-id/corporate-action-id-saham-eff.ics |
+| RUPS / RUPST / RUPSLB | Jam, tempat, dan agenda rapat dari PDF Panggilan dan Pemberitahuan | https://zainufri.github.io/kalender-saham-id/corporate-action-id-rups.ics |
+| Waran terstruktur | Call/put warrant | https://zainufri.github.io/kalender-saham-id/corporate-action-id-waran.ics |
+| Obligasi & sukuk | Bunga, pelunasan, amortisasi | https://zainufri.github.io/kalender-saham-id/corporate-action-id-obligasi.ics |
+| Semua efek | Gabungan semuanya | https://zainufri.github.io/kalender-saham-id/corporate-action-id.ics |
 
 Untuk kebutuhan saham sehari-hari, cukup berlangganan `corporate-action-id-saham.ics`.
 
